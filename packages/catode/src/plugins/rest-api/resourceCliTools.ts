@@ -7,16 +7,16 @@ import type {
 import type { Plugin } from '@/core/plugin';
 import type {
   CollectionResource,
+  GeneratedVerb,
   SingletonResource,
 } from '@/core/resource';
 import { gatewayClient } from './client';
 import {
   asJson,
-  emit,
   fail,
   jsonOption,
   parseJsonObject,
-  runRead,
+  runRequest,
 } from './cliOutput';
 
 export function resourceCliTools(plugins: Plugin[]): Tool[] {
@@ -43,7 +43,7 @@ function singletonTool(resource: SingletonResource): Tool {
     run: (
       argv,
       ctx,
-    ) => runRead(
+    ) => runRequest(
       ctx,
       `/${resource.name}`,
       asJson(argv),
@@ -64,25 +64,32 @@ function collectionTool(resource: CollectionResource): Tool {
       yargs: Argv,
       ctx: ToolContext,
     ) => {
+      const verbs: Record<GeneratedVerb, string> = {
+        list: 'list',
+        get: `get <${key}>`,
+        create: 'create <body>',
+        update: `update <${key}> <body>`,
+        delete: `delete <${key}>`,
+      };
       let y = jsonOption(yargs)
         .command(
-          'list',
+          verbs.list,
           `List all ${name}`,
           (sub) => sub,
-          (argv) => runRead(
+          (argv) => runRequest(
             ctx,
             `/${name}`,
             asJson(argv),
           ),
         )
         .command(
-          `get <${key}>`,
+          verbs.get,
           `Get one by ${key}`,
           (sub) => keyPositional(
             sub,
             key,
           ),
-          (argv) => runRead(
+          (argv) => runRequest(
             ctx,
             `/${name}/${encodeURIComponent(String(argv[key]))}`,
             asJson(argv),
@@ -90,7 +97,7 @@ function collectionTool(resource: CollectionResource): Tool {
         );
       if (commands?.create !== undefined) {
         y = y.command(
-          'create <body>',
+          verbs.create,
           `Create a ${name} entry from a JSON body`,
           (sub) => bodyPositional(sub),
           (argv) => runWrite(
@@ -104,7 +111,7 @@ function collectionTool(resource: CollectionResource): Tool {
       }
       if (commands?.update !== undefined) {
         y = y.command(
-          `update <${key}> <body>`,
+          verbs.update,
           `Update one by ${key} from a JSON patch`,
           (sub) => bodyPositional(keyPositional(
             sub,
@@ -121,7 +128,7 @@ function collectionTool(resource: CollectionResource): Tool {
       }
       if (commands?.delete !== undefined) {
         y = y.command(
-          `delete <${key}>`,
+          verbs.delete,
           `Delete one by ${key}`,
           (sub) => {
             const positional = keyPositional(
@@ -145,6 +152,22 @@ function collectionTool(resource: CollectionResource): Tool {
             String(argv[key]),
             asJson(argv),
             argv['force'] === true,
+          ),
+        );
+      }
+      for (const action of Object.keys(resource.actions ?? {})) {
+        y = y.command(
+          `${action} <${key}>`,
+          `Run ${action} on one by ${key}`,
+          (sub) => keyPositional(
+            sub,
+            key,
+          ),
+          (argv) => runRequest(
+            ctx,
+            `/${name}/${encodeURIComponent(String(argv[key]))}/${action}`,
+            asJson(argv),
+            { method: 'POST' },
           ),
         );
       }
@@ -194,16 +217,14 @@ async function runWrite(
   if (parsed === undefined) {
     return;
   }
-  const gateway = await gatewayClient(ctx.argv);
-  await emit(
-    await gateway.request(
-      path,
-      {
-        method,
-        body: parsed,
-      },
-    ),
+  await runRequest(
+    ctx,
+    path,
     json,
+    {
+      method,
+      body: parsed,
+    },
   );
 }
 

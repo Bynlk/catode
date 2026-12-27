@@ -6,8 +6,6 @@ import {
 import type {
   Channel,
   Cron,
-  CronInput,
-  CronPatch,
   DeviceInfo,
   HostInfo,
   Layout,
@@ -20,6 +18,7 @@ import type {
   Notification,
   NotificationInput,
   PluginSettings,
+  ResourceDescription,
   OutputChannelBody,
   OutputEntry,
   SettingsResponse,
@@ -28,8 +27,6 @@ import type {
   ScriptPatch,
   ScriptRun,
   Webhook,
-  WebhookInput,
-  WebhookPatch,
 } from '@/api/types';
 import type {
   CommandArgs,
@@ -71,28 +68,68 @@ export const channels = {
   ),
 };
 
-export const managedChannels = {
-  create: (channel: ManagedChannelInput): Promise<ManagedChannel> => request(
-    'POST',
-    '/managed-channels',
-    channel,
-  ),
-  update: (
-    name: string,
-    patch: ManagedChannelPatch,
-  ): Promise<ManagedChannel> => request(
-    'PATCH',
-    `/managed-channels/${encode(name)}`,
-    patch,
-  ),
-  remove: (
-    name: string,
-    force = false,
-  ): Promise<void> => request(
-    'DELETE',
-    `/managed-channels/${encode(name)}${force ? '?force=true' : ''}`,
+export type Entry = Record<string, unknown>;
+
+/** The REST routes every collection resource has. */
+export const entries = <E = Entry, I = Entry, P = Entry>(resource: string) => {
+  const actionPath = (
+    key: string,
+    action: string,
+  ): string => `/${resource}/${encode(key)}/${action}`;
+  return {
+    list: (): Promise<E[]> => request(
+      'GET',
+      `/${resource}`,
+    ),
+    create: (entry: I): Promise<E> => request(
+      'POST',
+      `/${resource}`,
+      entry,
+    ),
+    update: (
+      key: string,
+      patch: P,
+    ): Promise<E> => request(
+      'PATCH',
+      `/${resource}/${encode(key)}`,
+      patch,
+    ),
+    remove: (
+      key: string,
+      force = false,
+    ): Promise<void> => request(
+      'DELETE',
+      `/${resource}/${encode(key)}${force ? '?force=true' : ''}`,
+    ),
+    run: (
+      key: string,
+      action: string,
+    ): Promise<{ ok: true;
+      result?: unknown; }> => request(
+      'POST',
+      actionPath(
+        key,
+        action,
+      ),
+    ),
+    actionUrl: (
+      key: string,
+      action: string,
+    ): string => `${apiBaseUrl()}${actionPath(
+      key,
+      action,
+    )}`,
+  };
+};
+
+export const resources = {
+  describe: (): Promise<ResourceDescription[]> => request(
+    'GET',
+    '/resources',
   ),
 };
+
+export const managedChannels = entries<ManagedChannel, ManagedChannelInput, ManagedChannelPatch>('managed-channels');
 
 export const outputs = {
   list: (): Promise<OutputEntry[]> => request(
@@ -111,77 +148,20 @@ export const outputs = {
   cancelFlash: (name: string) => commands.execute({ 'outputs:cancel-flash': { output: name } }),
 };
 
-export const layouts = {
-  list: (): Promise<Layout[]> => request(
-    'GET',
-    '/layouts',
-  ),
-  create: (layout: LayoutInput): Promise<Layout> => request(
-    'POST',
-    '/layouts',
-    layout,
-  ),
-  update: (
-    name: string,
-    patch: LayoutPatch,
-  ): Promise<Layout> => request(
-    'PATCH',
-    `/layouts/${encode(name)}`,
-    patch,
-  ),
-  remove: (name: string): Promise<void> => request(
-    'DELETE',
-    `/layouts/${encode(name)}`,
-  ),
-};
+export const layouts = entries<Layout, LayoutInput, LayoutPatch>('layouts');
+
+const cronEntries = entries<Cron>('cron');
 
 export const cron = {
-  list: (): Promise<Cron[]> => request(
-    'GET',
-    '/cron',
+  list: cronEntries.list,
+  fire: (name: string) => cronEntries.run(
+    name,
+    'fire',
   ),
-  create: (entry: CronInput): Promise<Cron> => request(
-    'POST',
-    '/cron',
-    entry,
-  ),
-  update: (
-    name: string,
-    patch: CronPatch,
-  ): Promise<Cron> => request(
-    'PATCH',
-    `/cron/${encode(name)}`,
-    patch,
-  ),
-  remove: (name: string): Promise<void> => request(
-    'DELETE',
-    `/cron/${encode(name)}`,
-  ),
-  fire: (name: string) => commands.execute({ 'cron:fire': { name } }),
 };
 
 export const scripts = {
-  list: (): Promise<Script[]> => request(
-    'GET',
-    '/scripts',
-  ),
-  create: (script: ScriptInput): Promise<Script> => request(
-    'POST',
-    '/scripts',
-    script,
-  ),
-  update: (
-    name: string,
-    patch: ScriptPatch,
-  ): Promise<Script> => request(
-    'PATCH',
-    `/scripts/${encode(name)}`,
-    patch,
-  ),
-  remove: (name: string): Promise<void> => request(
-    'DELETE',
-    `/scripts/${encode(name)}`,
-  ),
+  ...entries<Script, ScriptInput, ScriptPatch>('scripts'),
   runs: (): Promise<ScriptRun[]> => request(
     'GET',
     '/script-runs',
@@ -190,33 +170,14 @@ export const scripts = {
   stop: (name: string) => commands.execute({ 'scripts:stop': { name } }),
 };
 
+const webhookEntries = entries<Webhook>('webhooks');
+
 export const webhooks = {
-  list: (): Promise<Webhook[]> => request(
-    'GET',
-    '/webhooks',
+  list: webhookEntries.list,
+  trigger: (name: string) => webhookEntries.run(
+    name,
+    'trigger',
   ),
-  create: (webhook: WebhookInput): Promise<Webhook> => request(
-    'POST',
-    '/webhooks',
-    webhook,
-  ),
-  update: (
-    name: string,
-    patch: WebhookPatch,
-  ): Promise<Webhook> => request(
-    'PATCH',
-    `/webhooks/${encode(name)}`,
-    patch,
-  ),
-  remove: (name: string): Promise<void> => request(
-    'DELETE',
-    `/webhooks/${encode(name)}`,
-  ),
-  trigger: (name: string): Promise<{ ok: true }> => request(
-    'POST',
-    `/webhooks/${encode(name)}/trigger`,
-  ),
-  triggerUrl: (name: string): string => `${apiBaseUrl()}/webhooks/${encode(name)}/trigger`,
 };
 
 export const settings = {

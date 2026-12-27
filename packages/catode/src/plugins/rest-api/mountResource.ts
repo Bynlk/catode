@@ -1,6 +1,11 @@
 import { cmd } from '@/core/command';
 import type { HttpServer } from '@/core/http';
 import type { PluginContext } from '@/core/plugin';
+import {
+  ACTION_NAME_RULE,
+  invalidActionName,
+  takesKeyAlone,
+} from '@/core/resource';
 import type {
   CollectionResource,
   ResourceDescriptor,
@@ -175,6 +180,26 @@ export function mountResource(
       },
     );
   }
+
+  for (const [
+    action,
+    command,
+  ] of Object.entries(descriptor.actions ?? {})) {
+    app.post(
+      `${base}/:${key}/${action}`,
+      {
+        config: { command },
+        schema: { params: paramsSchema },
+      },
+      async (request) => ({
+        ok: true,
+        result: await context.commands.execute(cmd(
+          command,
+          { [key]: idOf(request.params) },
+        )),
+      }),
+    );
+  }
 }
 
 function assertSliceRegistered(
@@ -201,16 +226,53 @@ function assertCommandsRegistered(
   descriptor: CollectionResource,
   owner: string,
 ): void {
-  const registered = new Set(context.commands.getDefinitions().map((definition) => definition.name));
+  const invalid = invalidActionName(descriptor);
+  if (invalid !== undefined) {
+    throw createError({
+      name: 'ResourceActionInvalidError',
+      component: 'resource',
+      message: `Resource '${descriptor.name}' of plugin '${owner}' declares action '${invalid}': ${ACTION_NAME_RULE}`,
+      metadata: {
+        plugin: owner,
+        resource: descriptor.name,
+        action: invalid,
+      },
+    });
+  }
   for (const [
     action,
     name,
-  ] of Object.entries(descriptor.commands ?? {})) {
-    if (name !== undefined && !registered.has(name)) {
+  ] of Object.entries({
+      ...descriptor.commands,
+      ...descriptor.actions,
+    })) {
+    if (name !== undefined && context.commands.getDefinition(name) === undefined) {
       throw createError({
         name: 'ResourceCommandMissingError',
         component: 'resource',
         message: `Resource '${descriptor.name}' of plugin '${owner}' declares ${action} command '${name}', which is not registered`,
+        metadata: {
+          plugin: owner,
+          resource: descriptor.name,
+          action,
+          command: name,
+        },
+      });
+    }
+  }
+  for (const [
+    action,
+    name,
+  ] of Object.entries(descriptor.actions ?? {})) {
+    const definition = context.commands.getDefinition(name);
+    if (definition !== undefined && !takesKeyAlone(
+      definition.schema,
+      descriptor.key,
+    )) {
+      throw createError({
+        name: 'ResourceCommandInvalidError',
+        component: 'resource',
+        message: `Resource '${descriptor.name}' of plugin '${owner}' declares action '${action}' with command '${name}', which cannot be called with the entry's ${descriptor.key} alone: the command of an action takes '${descriptor.key}' and no other argument it requires`,
         metadata: {
           plugin: owner,
           resource: descriptor.name,

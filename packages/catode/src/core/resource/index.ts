@@ -1,10 +1,22 @@
 export {
+  ACTION_NAME_RULE,
+  GENERATED_VERBS,
+  invalidActionName,
+  takesKeyAlone,
+} from './actions';
+export type { GeneratedVerb } from './actions';
+export {
   RESERVED_API_NAMES,
   apiNames,
 } from './apiNames';
 export type { ReservedApiName } from './apiNames';
+export { describeResource } from './describe';
 export type {
+  CollectionDescription,
   CollectionResource,
+  ResourceDescription,
   ResourceDescriptor,
+  ResourcePage,
+  SingletonDescription,
   SingletonResource,
 } from './types';
