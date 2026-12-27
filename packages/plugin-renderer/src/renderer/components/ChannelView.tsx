@@ -12,11 +12,8 @@ import {
   createStore,
   produce,
 } from 'solid-js/store';
-import { resolveChannelUrl } from '@/bridgeUrl';
-import {
-  BROWSER_DEFAULT_CONFIG,
-  rendererConfig,
-} from '@/renderer/env';
+import { resolveContentUrl } from '@/bridgeUrl';
+import { bridgeUrl } from '@/renderer/env';
 import {
   createChannelError,
   wrapChromiumError,
@@ -31,7 +28,8 @@ export type Props = {
   channel: Channel;
   /** Set on top of the channel's own env; a key here wins. */
   env?: Record<string, unknown> | undefined;
-  sourceOutput: string;
+  /** The output whose refresh reloads this view. */
+  sourceOutput?: string;
   onStartedLoading?: (channelName: string) => void;
   /** `error` set means load failed and we reverted to the previous channel. */
   onFinishedLoading?: (channelName: string, error?: ChannelError) => void;
@@ -40,8 +38,6 @@ export type Props = {
   loadTimeoutMs?: number;
   class?: string;
 };
-
-const bridgeUrl = (rendererConfig ?? BROWSER_DEFAULT_CONFIG).bridgeUrl;
 
 const DEFAULT_LOAD_TIMEOUT_MS = 30_000;
 
@@ -274,7 +270,7 @@ export function ChannelView(props: Props) {
   ));
 
   createEffect(on(
-    () => state.refreshTicks[props.sourceOutput] ?? 0,
+    () => (props.sourceOutput === undefined ? 0 : state.refreshTicks[props.sourceOutput] ?? 0),
     () => {
       const webview = webviews.get(currentName);
       if (webview !== undefined) {
@@ -310,7 +306,7 @@ export function ChannelView(props: Props) {
       {(channel) => (
         <WebView
           class={props.class}
-          src={resolveChannelUrl(
+          src={resolveContentUrl(
             channel.url,
             bridgeUrl,
           )}

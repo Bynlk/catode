@@ -1,6 +1,10 @@
 import { isDeepStrictEqual } from 'node:util';
-import { contentPath } from '@/core/content';
+import { contentUrl } from '@/core/content';
 import type { PluginContext } from '@/core/plugin';
+import {
+  providedBy,
+  uniqueNames,
+} from '@/core/provided';
 import { describeIssues } from '@/core/utils';
 import { z } from '@/core/zod';
 import { channelDefinitionSchema } from './schemas';
@@ -8,41 +12,20 @@ import type {
   ChannelDefinition,
   ChannelProvidersState,
   ChannelsState,
+  ProvideChannelsOptions,
 } from './types';
-
-const PLACEHOLDER_ORIGIN = 'http://bridge.invalid';
-
-/** A relative URL becomes one relative to the bridge; `undefined` when it leaves the plugin's own content. */
-function resolveUrl(
-  url: string,
-  plugin: string,
-): string | undefined {
-  if (URL.canParse(url)) {
-    return url;
-  }
-  const root = `${PLACEHOLDER_ORIGIN}/${contentPath(plugin)}`;
-  if (!URL.canParse(
-    url,
-    root,
-  )) {
-    return undefined;
-  }
-  const { href } = new URL(
-    url,
-    root,
-  );
-  return href.startsWith(root) ? href.slice(PLACEHOLDER_ORIGIN.length + 1) : undefined;
-}
 
 const definitionsSchemaFor = (plugin: string) => z.array(channelDefinitionSchema.extend({
   url: z.string().transform((
     url,
     ctx,
   ) => {
-    const resolved = resolveUrl(
-      url,
-      plugin,
-    );
+    const resolved = URL.canParse(url)
+      ? url
+      : contentUrl(
+          plugin,
+          url,
+        );
     if (resolved === undefined) {
       ctx.addIssue({
         code: 'custom',
@@ -52,38 +35,8 @@ const definitionsSchemaFor = (plugin: string) => z.array(channelDefinitionSchema
     }
     return resolved;
   }),
-})).superRefine((
-  definitions,
-  ctx,
-) => {
-  const seen = new Set<string>();
-  for (const [
-    index,
-    { name },
-  ] of definitions.entries()) {
-    if (seen.has(name)) {
-      ctx.addIssue({
-        code: 'custom',
-        path: [
-          index,
-          'name',
-        ],
-        message: `Duplicate channel name '${name}'`,
-      });
-    }
-    seen.add(name);
-  }
-});
+})).superRefine(uniqueNames('channel'));
 
-export type ProvideChannelsOptions = {
-  /** `false` provides under bare names. Only one plugin can do that. */
-  prefix?: boolean;
-};
-
-/**
- * Makes `channels` displayable as `<plugin name>:<channel name>`. The list is the
- * plugin's complete set: each call replaces what the plugin provided before.
- */
 export function provideChannels(
   context: PluginContext,
   channels: readonly ChannelDefinition[],
@@ -160,12 +113,11 @@ function isAlreadyProvided(
   if (providers(context)[context.pluginName]?.prefix !== prefix) {
     return false;
   }
-  const current = Object.entries(context.store.slice<ChannelsState>('channels').get())
-    .filter(([
-      , { provider },
-    ]) => provider === context.pluginName);
   return isDeepStrictEqual(
-    Object.fromEntries(current),
+    providedBy(
+      context.store.slice<ChannelsState>('channels').get(),
+      context.pluginName,
+    ),
     provided,
   );
 }

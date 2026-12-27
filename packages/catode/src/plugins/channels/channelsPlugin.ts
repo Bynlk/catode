@@ -1,12 +1,17 @@
 import type { Plugin } from '@/core/plugin';
+import { replaceProvided } from '@/core/provided';
 import type { ResourceDescriptor } from '@/core/resource';
 import { createReducer } from '@/core/storage';
 import { z } from '@/core/zod';
 import { channelRefSchema } from '@/schemas';
+import { provideChannels } from './provideChannels';
 import type {
   ChannelProvidersState,
+  ChannelsMethods,
   ChannelsState,
 } from './types';
+
+const methods: ChannelsMethods = { provide: provideChannels };
 
 export const channelsResource: ResourceDescriptor = {
   name: 'channels',
@@ -22,6 +27,8 @@ export const channelsPlugin: Plugin = {
   rendererSlices: ['channels'],
 
   onRegister(context) {
+    context.provideMethods(methods);
+
     context.store.register<ChannelsState>({
       name: 'channels',
       initialState: {},
@@ -33,20 +40,11 @@ export const channelsPlugin: Plugin = {
             provider,
             channels,
           },
-        ) => {
-          for (const [
-            name,
-            channel,
-          ] of Object.entries(state)) {
-            if (channel.provider === provider) {
-              delete state[name];
-            }
-          }
-          Object.assign(
-            state,
-            channels,
-          );
-        },
+        ) => replaceProvided(
+          state,
+          provider,
+          channels,
+        ),
       }),
     });
 

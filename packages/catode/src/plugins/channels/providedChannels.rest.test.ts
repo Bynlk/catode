@@ -9,14 +9,13 @@ import {
 import { cmd } from '@/core/command';
 import { createTestHarness } from '@/core/testing';
 import type { TestHarness } from '@/core/testing';
+import { plugin as layersPlugin } from '@/plugins/layers';
 import { plugin as lockPlugin } from '@/plugins/lock';
 import { plugin as managedChannelsPlugin } from '@/plugins/managed-channels';
 import { plugin as outputsPlugin } from '@/plugins/outputs';
 import { buildServer } from '@/plugins/rest-api/runtime';
-import {
-  plugin as channelsPlugin,
-  provideChannels,
-} from './index';
+import { provideChannels } from './provideChannels';
+import { plugin as channelsPlugin } from './index';
 
 describe(
   'channels a plugin provides',
@@ -47,6 +46,7 @@ describe(
         channelsPlugin,
         managedChannelsPlugin,
         outputsPlugin,
+        layersPlugin,
         lockPlugin,
       ];
       harness = await createTestHarness({

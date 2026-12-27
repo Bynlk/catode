@@ -8,13 +8,14 @@ import {
 import { styled } from 'solid-styled-components';
 import { withBridgeAuthToken } from '@/bridgeUrl';
 import { connectBridge } from './bridge';
+import { createElementOrder } from './elementOrder';
 import { rendererConfig } from './env';
+import { Layers } from './Layers';
 import {
   Layout,
   NoLayouts,
 } from './Layout';
-import { LockScreen } from './LockScreen';
-import { Notifications } from './Notifications';
+import { rankByOrder } from './rankByOrder';
 import {
   applyStateSync,
   bumpRefresh,
@@ -68,29 +69,10 @@ export function App() {
     onCleanup(disconnect);
   });
 
-  const visibleLayoutNames = createMemo(() =>
-    Object.keys(state.layouts)
-      .filter((name) => state.layouts[name]?.visible === true)
-      .sort());
+  const visibleLayoutNames = createElementOrder(() =>
+    Object.keys(state.layouts).filter((name) => state.layouts[name]?.visible === true));
 
-  const ranks = createMemo(() => {
-    const ordered = visibleLayoutNames()
-      .map((name) => ({
-        name,
-        order: state.layouts[name]?.order ?? 0,
-      }))
-      .sort((
-        a,
-        b,
-      ) => a.order - b.order || a.name.localeCompare(b.name));
-    return Object.fromEntries(ordered.map((
-      layout,
-      index,
-    ) => [
-      layout.name,
-      index,
-    ]));
-  });
+  const ranks = createMemo(() => rankByOrder(visibleLayoutNames().flatMap((name) => state.layouts[name] ?? [])));
 
   return (
     <div class="root">
@@ -110,11 +92,7 @@ export function App() {
           <span>disconnected</span>
         </DisconnectedBadge>
       </Show>
-      <Notifications emergency={false} />
-      <Show when={state.lock.locked}>
-        <LockScreen />
-      </Show>
-      <Notifications emergency={true} />
+      <Layers />
     </div>
   );
 }

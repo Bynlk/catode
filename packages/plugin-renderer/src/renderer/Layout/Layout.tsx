@@ -3,6 +3,7 @@ import {
   For,
 } from 'solid-js';
 import { styled } from 'solid-styled-components';
+import { createElementOrder } from '@/renderer/elementOrder';
 import { state } from '@/renderer/store';
 import { zLayout } from '@/renderer/styles';
 import { Area } from './Area';
@@ -20,7 +21,15 @@ type Props = {
 };
 
 export function Layout(props: Props) {
-  const areaNames = createMemo(() => Object.keys(state.layouts[props.name]?.areas ?? {}).sort());
+  const names = (): string[] => Object.keys(state.layouts[props.name]?.areas ?? {});
+  const areaNames = createElementOrder(names);
+  const ranks = createMemo(() => Object.fromEntries(names().sort().map((
+    area,
+    index,
+  ) => [
+    area,
+    index,
+  ])));
 
   return (
     <Container $rank={props.rank}>
@@ -29,6 +38,7 @@ export function Layout(props: Props) {
           <Area
             layout={props.name}
             area={area}
+            rank={ranks()[area] ?? 0}
           />
         )}
       </For>
