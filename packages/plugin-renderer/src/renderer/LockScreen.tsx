@@ -14,9 +14,7 @@ import {
   fullsizeStyle,
   zLockScreen,
 } from './styles';
-import {
-  blueColor,
-} from './styles/color';
+import { opaqueBlueColor } from './styles/color';
 
 const Container = styled.div`
   ${fixedStyle(
@@ -27,7 +25,7 @@ const Container = styled.div`
   )}
   ${zLockScreen()}
 
-  background-color: ${blueColor};
+  background-color: ${opaqueBlueColor};
 `;
 
 const StyledChannelView = styled(ChannelView)`
