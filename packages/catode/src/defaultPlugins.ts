@@ -4,6 +4,7 @@ import { plugin as certsPlugin } from '@/plugins/certs';
 import { plugin as channelsPlugin } from '@/plugins/channels';
 import { plugin as cronPlugin } from '@/plugins/cron';
 import { plugin as devHttpPlugin } from '@/plugins/dev-http';
+import { plugin as hostControlPlugin } from '@/plugins/host-control';
 import { plugin as hostInfoPlugin } from '@/plugins/host-info';
 import { plugin as layersPlugin } from '@/plugins/layers';
 import { plugin as layoutsPlugin } from '@/plugins/layouts';
@@ -17,6 +18,7 @@ import { plugin as rendererBridgePlugin } from '@/plugins/renderer-bridge';
 import { plugin as restApiPlugin } from '@/plugins/rest-api';
 import { plugin as screenshotsPlugin } from '@/plugins/screenshots';
 import { plugin as scriptsPlugin } from '@/plugins/scripts';
+import { plugin as servicesPlugin } from '@/plugins/services';
 import { plugin as webhooksPlugin } from '@/plugins/webhooks';
 
 export const defaultPlugins: readonly Plugin[] = [
@@ -36,6 +38,8 @@ export const defaultPlugins: readonly Plugin[] = [
   scriptsPlugin,
   webhooksPlugin,
   hostInfoPlugin,
+  hostControlPlugin,
+  servicesPlugin,
   restApiPlugin,
   mqttPlugin,
   devHttpPlugin,
