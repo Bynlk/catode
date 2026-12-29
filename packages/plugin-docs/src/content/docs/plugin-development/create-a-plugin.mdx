@@ -134,8 +134,12 @@ export const plugin: Plugin = {
       ]);
     };
 
+    // Provide the channel now, and again whenever the number changes.
     provideChannels();
-    context.onCleanup(queue.subscribe((state) => state.number, provideChannels));
+    const unsubscribe = queue.subscribe((state) => state.number, provideChannels);
+
+    // End the subscription when the plugin stops.
+    context.onCleanup(unsubscribe);
   },
 };
 ```
@@ -236,6 +240,7 @@ With `--link`, the gateway loads the plugin directly from your directory:
 
 - [Plugin structure](../plugin-structure/): the parts of a plugin and when they run.
 - [State and commands](../state-and-commands/): slices, commands, events, queries and timers.
-- [Display content](../display-content/): channels and layers.
+- [Provide channels](../provide-channels/): content that users can display.
+- [Extend the renderer](../extend-the-renderer/): show something on top of the content of all displays.
 - [Testing](../testing/): write tests for a plugin.
 - [Example plugin](https://github.com/catodehq/plugin-example-queue): a complete plugin with tests, for reference or as a starting point.
