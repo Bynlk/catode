@@ -11,6 +11,7 @@ import { contentPath } from '@/core/content';
 import type {
   HttpRequest,
   HttpServer,
+  RequestCommands,
 } from '@/core/http';
 import type { PluginContext } from '@/core/plugin';
 import {
@@ -382,6 +383,17 @@ export async function mountContent(
   app: HttpServer,
   context: PluginContext,
 ): Promise<void> {
+  const commands: RequestCommands = {
+    execute: () => Promise.reject(context.createError({
+      name: 'ContentCommandUnavailableError',
+      message: 'A content route has no caller to run a command as: content is served without authentication. '
+        + 'Use context.commands.execute to run one for everybody',
+    })),
+  };
+  app.decorateRequest(
+    'commands',
+    { getter: () => commands },
+  );
   for (const [
     plugin,
     routes,
