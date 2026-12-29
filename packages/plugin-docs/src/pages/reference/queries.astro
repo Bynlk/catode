@@ -1,0 +1,38 @@
+---
+import StarlightPage from '@astrojs/starlight/components/StarlightPage.astro';
+import { Code, TabItem, Tabs } from '@astrojs/starlight/components';
+import OperationList from '@/components/OperationList.astro';
+import { reference } from '@/reference';
+import { groupedByPlugin } from '@/reference/grouped';
+
+const groups = groupedByPlugin(reference.queries);
+const cliExample = `catode query screenshots:latest '{ "renderer": "main" }'`;
+const curlExample = `curl -X POST http://127.0.0.1:5040/api/v1/queries \\
+  -H 'content-type: application/json' \\
+  -d '{ "screenshots:latest": { "renderer": "main" } }'`;
+---
+
+<StarlightPage
+  frontmatter={{
+    title: 'Queries',
+    description: 'All queries with their arguments and required roles.',
+    editUrl: false,
+  }}
+  headings={groups.flatMap(({ plugin, operations }) => [
+    { depth: 2, slug: `from-${plugin}`, text: plugin },
+    ...operations.map(({ name }) => ({ depth: 3, slug: name, text: name })),
+  ])}
+>
+  <p>
+    A query returns data from the gateway without changing it. You can run queries with the CLI or the REST API:
+  </p>
+  <Tabs syncKey="client">
+    <TabItem label="CLI"><Code code={cliExample} lang="sh" /></TabItem>
+    <TabItem label="curl"><Code code={curlExample} lang="sh" /></TabItem>
+  </Tabs>
+  <p>
+    The REST API returns <code>{'{ "result": … }'}</code>. The result is <code>null</code> if there is no data.
+  </p>
+  <OperationList groups={groups} />
+  <p>This page was generated from the source code of Catode {reference.version}.</p>
+</StarlightPage>

@@ -1,0 +1,56 @@
+---
+title: Architecture overview
+description: The components of Catode and how data flows between them.
+---
+
+import SystemMap from '@/components/figures/SystemMap.astro';
+
+This section describes how Catode works internally. It is intended for contributors and plugin developers.
+
+<SystemMap>
+  Data flow in Catode. Commands are red, events are green and state is blue.
+</SystemMap>
+
+## Data flow
+
+Every change goes through the same steps:
+
+1. A client sends a **command**, for example over the REST API or MQTT.
+2. The gateway validates the command and calls its handler.
+3. The handler publishes an **event** on the event bus.
+4. The store updates the **state** based on the event and saves it to disk.
+5. The renderer-bridge sends the new state to all connected renderers.
+6. The renderers update the display.
+
+Command handlers don't modify the state directly. Only events change the state.
+
+[Command processing](../command-processing/) describes these steps in detail.
+
+## Plugins
+
+The core of the gateway provides commands, events, state, configuration and authorization. All features are implemented as [plugins](../../reference/plugins/), including channels, outputs and the REST API.
+
+A plugin can register:
+
+| Item | Purpose |
+|---|---|
+| Commands | Actions that clients and other plugins can run |
+| State slices | Data that the store manages, with a reducer that updates it |
+| Queries | Named, read-only access to data |
+| Configuration schema | Validation and default values for the plugin's configuration |
+| Settings | Options that can be changed while the gateway is running |
+| Resources | Data that is available through the REST API and as a `catode` subcommand |
+
+Plugins use each other's features through these registrations and don't import each other's code.
+
+## Processes and ports
+
+| Process | Command | Port |
+|---|---|---|
+| Gateway | `catode gateway` | 5040 (REST API), 5100 (renderers), 5099 (developer tools) |
+| Web UI | `catode webui` | 5041 |
+| Renderer | `catode renderer` | None. Connects to the gateway on port 5100. |
+
+The web UI process only serves static files. The browser communicates directly with the REST API of the gateway.
+
+By default, all ports are only accessible from the same computer. See [Remote access](../../administration/remote-access/).

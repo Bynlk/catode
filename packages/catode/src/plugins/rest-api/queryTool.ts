@@ -2,16 +2,14 @@ import type {
   Tool,
   ToolContext,
 } from '@/cli';
-import { gatewayClient } from './client';
 import {
   asJson,
-  emit,
   jsonOption,
-  parseJsonObject,
+  runOperation,
   runRequest,
 } from './cliOutput';
 
-const DESCRIPTION = 'Read a query by name, or list the queries (via the REST API)';
+const DESCRIPTION = 'Run a query or list all queries. Requires a running gateway.';
 
 export const queryTool: Tool = {
   name: 'query',
@@ -27,7 +25,7 @@ export const queryTool: Tool = {
         'name',
         {
           type: 'string',
-          describe: 'the query, e.g. screenshots:latest; omit to list the queries',
+          describe: 'Name of the query, for example screenshots:latest. Lists all queries if omitted.',
         },
       )
       .positional(
@@ -35,7 +33,7 @@ export const queryTool: Tool = {
         {
           type: 'string',
           default: '{}',
-          describe: 'the query\'s arguments as a JSON object',
+          describe: 'Arguments of the query as a JSON object',
         },
       ),
     (argv) => runQuery(
@@ -61,28 +59,11 @@ async function runQuery(
     );
     return;
   }
-  const args = parseJsonObject(
-    rawArgs,
-    'args',
-  );
-  if (args === undefined) {
-    return;
-  }
-  const gateway = await gatewayClient(ctx.argv);
-  const response = await gateway.request(
+  await runOperation(
+    ctx,
     '/queries',
-    {
-      method: 'POST',
-      body: { [name]: args },
-    },
-  );
-  await emit(
-    response.ok
-      ? {
-          ok: true,
-          data: (response.data as { result: unknown }).result,
-        }
-      : response,
+    name,
+    rawArgs,
     json,
   );
 }

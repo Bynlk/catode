@@ -1,0 +1,70 @@
+---
+import StarlightPage from '@astrojs/starlight/components/StarlightPage.astro';
+import AnchorHeading from '@astrojs/starlight/components/AnchorHeading.astro';
+import { Code } from '@astrojs/starlight/components';
+import FieldTable from '@/components/FieldTable.astro';
+import { reference } from '@/reference';
+import type { JsonSchema } from '@/reference/types';
+
+const pluginNames = reference.plugins.map((plugin) => plugin.name);
+const properties = Object.entries(reference.config.properties ?? {});
+const coreSchema: JsonSchema = {
+  type: 'object',
+  properties: Object.fromEntries(properties.filter(([name]) => !pluginNames.includes(name))),
+};
+const sections = [
+  ...properties
+    .filter(([name]) => pluginNames.includes(name))
+    .map(([name, schema]) => ({ name, schema, from: undefined })),
+  ...reference.separatePlugins.map((plugin) => ({ name: plugin.name, schema: plugin.config, from: plugin.package })),
+].sort((a, b) => a.name.localeCompare(b.name));
+
+const example = `{
+  "name": "lobby",
+  "rest-api": { "host": "0.0.0.0" },
+  "auth": { "enabled": true }
+}`;
+---
+
+<StarlightPage
+  frontmatter={{
+    title: 'Configuration options',
+    description: 'All configuration options with their types and default values.',
+    editUrl: false,
+  }}
+  headings={[
+    { depth: 2, slug: 'general', text: 'General' },
+    ...sections.map(({ name }) => ({ depth: 2, slug: name, text: name })),
+  ]}
+>
+  <p>
+    Options are set in <code>~/.catode/config.json</code>. Each plugin has its own section. See <a href="../../administration/configuration/">Configuration</a> for how to use this file.
+  </p>
+  <Code code={example} lang="json" title="~/.catode/config.json" />
+  <p>
+    You can also set each option as a flag of <code>catode gateway</code>, for example <code>--rest-api.host 0.0.0.0</code>.
+  </p>
+
+  <AnchorHeading level="2" id="general">General</AnchorHeading>
+  <div class="not-content"><FieldTable schema={coreSchema} id="general" /></div>
+
+  {
+    sections.map(({ name, schema, from }) => (
+      <>
+        <AnchorHeading level="2" id={name}>
+          {name}
+        </AnchorHeading>
+        {from !== undefined && (
+          <p>
+            Requires the plugin <code>{from}</code>.
+          </p>
+        )}
+        <div class="not-content">
+          <FieldTable schema={schema} id={name} />
+        </div>
+      </>
+    ))
+  }
+
+  <p>This page was generated from the source code of Catode {reference.version}.</p>
+</StarlightPage>

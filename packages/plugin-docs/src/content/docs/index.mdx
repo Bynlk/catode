@@ -1,0 +1,54 @@
+---
+title: Catode
+description: Catode is self-hosted digital signage software for Linux.
+template: splash
+tableOfContents: false
+editUrl: false
+head:
+  - tag: title
+    content: Catode – Digital Signage
+hero:
+  title: Catode
+  tagline: Self-hosted digital signage for Linux. Show web pages on your displays, and automate them with schedules, webhooks, HTTP requests and MQTT.
+  actions:
+    - text: Get started
+      link: getting-started/installation/
+      icon: right-arrow
+    - text: Introduction
+      link: getting-started/introduction/
+      variant: minimal
+---
+
+import DisplayDemo from '@/components/DisplayDemo.astro';
+
+## Features
+
+- **Automation.** Change what is displayed with [cron jobs](reference/plugins/#cron), [scripts](reference/plugins/#scripts), [webhooks](reference/plugins/#webhooks), [MQTT](reference/plugins/#mqtt) messages or the REST API. All of them use the same [commands](reference/commands/).
+- **Web pages as content.** Display anything with a URL, for example dashboards, menus, slideshows or your own pages.
+- **Layouts.** Show one page on the whole display, split it into areas, or add a ticker on top.
+- **Notifications and lock screen.** Show messages on top of the current content, or cover it completely.
+- **Management.** Use the web UI or the CLI, take screenshots of your displays and control who has access.
+- **Plugins.** Add your own features in TypeScript.
+
+## Examples
+
+| Trigger | What happens |
+|---|---|
+| A cron job at 11:30 | The display is split and shows the lunch menu next to the dashboard. After an hour, it returns to the dashboard. |
+| An IoT button in the kitchen | A notification says that lunch is ready. |
+| A webhook from a build server | The display shows the failed build for 30 seconds, then returns to the previous page. |
+| An MQTT message from a home automation system | The display is locked when the last person leaves. |
+
+## Demo
+
+This is a simulation of one display. Select a button to send a command to it.
+
+<DisplayDemo />
+
+## Documentation
+
+- [Getting started](getting-started/introduction/): install Catode and display your first page.
+- [Concepts](concepts/channels-outputs-layouts/): channels, outputs and layouts.
+- [Administration](administration/configuration/): configuration, remote access and maintenance.
+- [Architecture](architecture/overview/): how Catode works internally, for contributors and plugin developers.
+- [Reference](reference/config/): all configuration options, commands, queries and built-in plugins.
