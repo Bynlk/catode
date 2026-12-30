@@ -46,6 +46,31 @@ To see which files the package contains, run:
 npm pack --dry-run
 ```
 
+## Include types for other plugins
+
+If other plugins use your commands, events or methods, include the type declarations in the package. The script `types` creates them when the package is created or published:
+
+```json title="package.json"
+"exports": {
+  "types": "./dist/index.d.ts",
+  "default": "./dist/index.js"
+},
+"scripts": {
+  "build": "tsup src/index.ts --format esm",
+  "types": "tsc --declaration --emitDeclarationOnly --rootDir src --outDir dist",
+  "typecheck": "tsc --noEmit",
+  "prepack": "npm run build && npm run types"
+}
+```
+
+The other plugin has your package in its `devDependencies` and imports the types:
+
+```ts
+import type {} from 'catode-plugin-queue';
+```
+
+TypeScript then knows, for example, `context.methods.queue.currentNumber()` and the command `queue:next`. The import only affects the types. The other plugin also needs `queue` in its [`dependencies`](../plugin-structure/#use-other-plugins).
+
 ## Supported versions of Catode
 
 The gateway checks the peer dependency when the plugin is installed and at every start. If its version isn't in the range, the plugin is not loaded.
@@ -64,7 +89,7 @@ While the version of Catode is below 1.0, each minor release can change the plug
 npm publish
 ```
 
-Users can then install the plugin by its package name. `catode update` and `catode plugins update` install new versions. Plugins that were installed with a version, from a file or from a directory are not updated.
+Users can then install the plugin by its package name. If you publish it in a private registry, they have to add the registry to the [npm settings](../../administration/configuration/#npm-settings) of Catode first. `catode update` and `catode plugins update` install new versions. Plugins that were installed with a version, from a file or from a directory are not updated.
 
 If you change the structure of a persistent slice in a new version, add a [migration](../state-and-commands/#change-the-structure-of-the-state).
 
@@ -76,4 +101,4 @@ A plugin can't be installed if one of these names is already in use:
 - the name of a tool or a resource
 - a path in the REST API. The paths `changes`, `commands`, `queries`, `resources` and `settings` are reserved.
 
-The names of commands, slices, events and content include the name of your plugin by convention. This prevents conflicts with other plugins.
+The names of commands, queries, slices and events include the name of your plugin by convention. This prevents conflicts with other plugins. For channels, layers and timers, the gateway adds the name automatically.

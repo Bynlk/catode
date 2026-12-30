@@ -75,7 +75,7 @@ The key is the version that the migration starts from. The first version is `1`.
 
 ## Commands
 
-Commands are the actions of a plugin. Every command is available in the REST API, the CLI, over MQTT, and in schedules, scripts and webhooks.
+Commands make a plugin do something, for example change its state. Every command is available in the REST API, the CLI, over MQTT, and in schedules, scripts and webhooks.
 
 ```ts
 context.commands.register({
@@ -105,6 +105,36 @@ $ npx catode command queue:next '{}'
 number: 8
 ```
 
+### Schemas for common arguments
+
+`@catode/catode` exports schemas for arguments that many commands have:
+
+| Schema | Accepts |
+|---|---|
+| `channelRefSchema` | Name of a channel, also from another plugin |
+| `outputNameSchema`, `layoutNameSchema`, `areaNameSchema`, `rendererNameSchema` | Name of an output, a layout, an area or a renderer |
+| `nameSchema('desk name')` | Name for your own objects: lowercase letters, digits and single hyphens. The text is used in error messages. |
+| `intervalSchema` | Interval between 1 second and 24 days, for example `10m`. `durationMs` converts it to milliseconds. |
+| `withDelay({ … })` | Object with your arguments and either `duration` or `until`. `resolveDelayMs` converts them to milliseconds. |
+| `withOptionalDelay({ … })` | The same, but `duration` and `until` can both be missing. See [Timers](#timers) for an example. |
+
+For example, this command shows the board on an output:
+
+```ts
+import { cmd, outputNameSchema, z } from '@catode/catode';
+
+context.commands.register({
+  name: 'queue:show',
+  description: 'Show the board on an output',
+  schema: z.object({ output: outputNameSchema }),
+  handler: async ({ output }) => {
+    await context.commands.execute(cmd('outputs:display', { output, channel: 'queue:board' }));
+  },
+});
+```
+
+The schemas check the format. Except for channels in [settings](../configuration-and-settings/#settings), they don't check whether the object exists.
+
 ### Declare the types
 
 Add your commands to `CommandMap`. The arguments and the result are then checked wherever the command is used, also in other plugins:
@@ -117,6 +147,8 @@ declare module '@catode/catode/wire' {
   }
 }
 ```
+
+TypeScript also reports an error if the `schema` or the result of the command doesn't match its declaration.
 
 A plugin can only run commands that are declared. The commands of the built-in plugins are already declared.
 
@@ -150,6 +182,8 @@ $ npx catode managed-channels delete waiting-room
 error: Refused: the queue plugin uses this channel
 ```
 
+The command can offer a way to skip its guards, see [Forced deletion](../api-cli-and-web-ui/#forced-deletion).
+
 ## Events
 
 Events report that something has happened. They are the only way to change the state. Name them `<plugin>:<past participle>`, for example `queue:called`.
@@ -168,7 +202,7 @@ declare module '@catode/catode' {
 context.bus.emit('queue:called', { number: 8 });
 ```
 
-You can listen to the events of any plugin:
+You can listen to the events of any plugin. The reference lists all [events of the built-in plugins](../../reference/events/).
 
 ```ts
 import type { EventMap } from '@catode/catode';
@@ -210,6 +244,24 @@ $ npx catode query queue:recent '{"count":2}'
 - 7
 ```
 
+A plugin can also read queries, its own and those of other plugins:
+
+```ts
+const recent = context.queries.read('queue:recent', { count: 3 }); // [8, 7, 6]
+```
+
+Declare the arguments and the result in `QueryMap`, so that TypeScript knows them:
+
+```ts
+declare module '@catode/catode/wire' {
+  interface QueryMap {
+    'queue:recent': { args: { count?: number }; result: number[] };
+  }
+}
+```
+
+The reference lists the [queries of the built-in plugins](../../reference/queries/). For example, `channels:get` returns a channel, or `undefined` if it doesn't exist.
+
 To make a slice available as it is, use a [resource](../api-cli-and-web-ui/#resources) instead.
 
 ## Timers
@@ -236,7 +288,7 @@ context.commands.register({
       return;
     }
     context.scheduler.scheduleOnce({
-      id: 'queue:reset',
+      id: 'reset',
       delayMs: resolveDelayMs({ duration, until }),
       command: cmd('queue:reset', {}),
       persistence: 'catchup',
@@ -257,7 +309,7 @@ npx catode command queue:reset '{"until":"18:00"}'
 | `persistent` | The timer continues. If its time has passed while the gateway was stopped, it is discarded. |
 | `catchup` | The timer continues. If its time has passed, the command runs at startup. |
 
-A new timer replaces the timer with the same `id`. `context.scheduler.cancel(id)` cancels it.
+A new timer replaces the timer with the same `id`. `context.scheduler.cancel(id)` cancels it. The IDs belong to your plugin, so they can't conflict with the timers of other plugins.
 
 For repeated actions, use `setInterval` with a [cleanup function](../plugin-structure/#clean-up), or let users create a [schedule](../../reference/plugins/) for your command.
 
@@ -275,19 +327,23 @@ The types of commands, events and other items are collected in these interfaces.
 
 ## Errors
 
-Throw errors with `context.createError`. The client receives the message, and the end of the name determines the HTTP status:
+Throw errors with `context.createError`. The client receives the name and the message, and `kind` determines the HTTP status:
 
 ```ts
 throw context.createError({
   name: 'DeskNotFoundError',
+  kind: 'not-found',
   message: `Desk '${name}' not found`,
 });
 ```
 
-| Name | HTTP status |
-|---|---|
-| `…InvalidError`, `Invalid…` | 400 |
-| `…ForbiddenError` | 403 |
-| `…NotFoundError` | 404 |
-| `…AlreadyExistsError` | 409 |
-| Other names | 500 |
+| `kind` | HTTP status | Meaning |
+|---|---|---|
+| `invalid` | 400 | The input is not valid. |
+| `unauthorized` | 401 | The client is not authenticated. |
+| `forbidden` | 403 | The client is not allowed to do this. |
+| `not-found` | 404 | The object doesn't exist. |
+| `conflict` | 409 | The request is valid but not possible at the moment, for example because the name is already in use. |
+| Not set | 500 | An error in the plugin or the gateway |
+
+The name can be anything that ends in `Error`.

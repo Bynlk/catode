@@ -49,7 +49,7 @@ context.onCleanup(unsubscribe);
 | `order` | Position among the layers of the same level |
 | `x`, `y`, `width`, `height` | Position and size in percent of the display. By default, the layer covers the whole display. |
 | `background` | CSS color behind the page. By default, the layer is transparent. |
-| `interactive` | `true` lets the layer receive mouse and touch input |
+| `interactive` | `true` lets the layer receive mouse and touch input, for example to [run commands](../serve-files/#run-commands-from-a-page) |
 | `env` | Values for the page |
 | `slices` | Slices that the page can read, also from other plugins. Only for `page`. |
 
@@ -86,7 +86,7 @@ The page of a layer can read the current state, like the rest of the renderer. I
 - `env` contains the values of the layer.
 - `state` contains the slices that are listed in `slices`.
 
-Only slices that are listed in the `rendererSlices` of their plugin are sent to the renderers. If a slice is missing there, it is also missing in `state`. Declare the type of your slice and list it:
+Only slices that are listed in the `rendererSlices` of their plugin are sent to the renderers. If a slice is missing there, it is also missing in `state`, and the gateway logs a warning. Declare the type of your slice and list it:
 
 ```ts
 declare module '@catode/catode/wire' {
