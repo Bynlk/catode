@@ -41,7 +41,7 @@ A reducer function receives the state and the payload of the event. You can modi
 
 ### Read and subscribe
 
-`register` returns a handle. `context.store.slice<QueueState>('queue')` returns the same handle in other functions, and also gives access to the slices of other plugins.
+Keep the handle that `register` returns. In [Create a plugin](../create-a-plugin/#write-the-plugin), the `queue:next` handler reads `queue.get().number` without looking up the slice by name or specifying its type again.
 
 ```ts
 queue.get();                   // { number: 7 }
@@ -55,6 +55,10 @@ context.onCleanup(unsubscribe);
 ```
 
 The second function runs when the value that the first function returns has changed.
+
+If a helper in your plugin needs the slice, pass it `queue`. With `context.store.slice<QueueState>('queue')`, TypeScript can't check the name or the type against the slice you registered.
+
+To read data from another plugin, [use one of its queries](#queries). For example, a display plugin can read `queue:recent` without knowing how the queue plugin stores the numbers.
 
 ### Change the structure of the state
 
@@ -215,7 +219,7 @@ context.onCleanup(() => context.bus.off('outputs:displayed', onDisplayed));
 ```
 
 <Aside type="note">
-  Use an event handler if you only need the event and its payload. If you need the new state, [subscribe to the slice](#read-and-subscribe) instead, because event handlers run before the state is updated.
+  Use an event handler if you only need the event and its payload. If you need the new state of your own slice, [subscribe to it](#read-and-subscribe) instead, because event handlers run before the state is updated.
 </Aside>
 
 Clients don't receive events. The REST API notifies them of [changed slices](../../architecture/command-processing/#change-notifications).
